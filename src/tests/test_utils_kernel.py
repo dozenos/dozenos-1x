@@ -15,6 +15,8 @@
 
 import unittest
 from unittest import mock
+from unittest.mock import call
+from unittest.mock import patch
 
 import dozenos.system.image
 import dozenos.utils.kernel
@@ -24,6 +26,7 @@ from dozenos.utils.kernel import check_kmod
 from dozenos.utils.kernel import get_kernel_cmdline_options
 from dozenos.utils.kernel import unload_kmod
 from dozenos.utils.kernel import verify_kmod
+from dozenos.utils.kernel import kexec_reload
 
 # What recursive defaults add to "system option" when nothing is configured
 KDUMP_DEFAULTS = {'kdump': {'memory': 'auto', 'dump_path': '/var/crash'}}
@@ -186,6 +189,43 @@ class TestDozenOSUtilsKernel(unittest.TestCase):
              mock.patch('dozenos.utils.process.run', return_value=1) as run:
             self.assertFalse(dozenos.utils.kernel.is_module_available('nft_nat'))
             self.assertIn('snat', run.call_args.kwargs['input'])
+
+    @patch('dozenos.utils.kernel.os.sync')
+    @patch('dozenos.utils.process.cmdl')
+    def test_kexec_reload(self, cmdl, sync):
+        kexec_reload('panic=60')
+        sync.assert_called_once()
+        self.assertEqual(
+            cmdl.call_args_list,
+            [
+                call(
+                    [
+                        'kexec',
+                        '--load',
+                        '/boot/vmlinuz',
+                        '--initrd=/boot/initrd.img',
+                        '--command-line=panic=60',
+                        '--kexec-file-syscall',
+                    ]
+                ),
+                call(['systemctl', 'kexec']),
+            ],
+        )
+
+    @patch('dozenos.utils.process.cmdl', side_effect=OSError(255, 'kexec --load'))
+    def test_kexec_reload_load_fails(self, cmdl):
+        # the error reaches the caller and no reboot is attempted
+        with self.assertRaises(OSError):
+            kexec_reload('panic=60')
+        cmdl.assert_called_once()
+
+    @patch('dozenos.utils.kernel.os.sync')
+    @patch('dozenos.utils.process.cmdl', side_effect=[None, OSError(1, 'kexec'), None])
+    def test_kexec_reload_reboot_fails(self, cmdl, sync):
+        # the loaded image is unloaded and the error reaches the caller
+        with self.assertRaises(OSError):
+            kexec_reload('panic=60')
+        self.assertEqual(cmdl.call_args_list[-1], call(['kexec', '--unload']))
 
 
 if __name__ == '__main__':

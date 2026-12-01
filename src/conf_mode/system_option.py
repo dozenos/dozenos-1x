@@ -42,6 +42,7 @@ from dozenos.utils.kernel import verify_kmod
 from dozenos.utils.kernel import get_kernel_boot_arg
 from dozenos.utils.kernel import get_kernel_cmdline_options
 from dozenos.utils.kernel import get_crash_kernel_size
+from dozenos.utils.kernel import kexec_reload
 from dozenos.utils.process import cmdl
 from dozenos.utils.process import is_systemd_service_running
 from dozenos.utils.network import is_addr_assigned
@@ -543,12 +544,13 @@ def apply(options):
         kexec_required = False
     if kexec_required:
         if not boot_configuration_complete() and os.getenv('DOZENOS_CONFIGD'):
-            cmdl([
-                'kexec', '-l', '/boot/vmlinuz', '--initrd=/boot/initrd.img',
-                f'--command-line={cmdline_new}', '--kexec-file-syscall',
-            ])
-            os.sync()
-            cmdl(['systemctl', 'kexec'])
+            try:
+                kexec_reload(cmdline_new)
+            except OSError as e:
+                Warning(
+                    'Unable to reload the Kernel via kexec - Kernel configuration '
+                    f'options apply on the next reboot.\n{e}'
+                )
         elif boot_configuration_complete():
             Warning(
                 'Kernel configuration options have changed. '
