@@ -17,15 +17,12 @@
 
 from dozenos.config import Config
 from dozenos.configdict import get_interface_dict
-from dozenos.configdict import has_vlan_subinterface_configured
 from dozenos.configdict import is_node_changed
-from dozenos.configdict import leaf_node_changed
 from dozenos.configdep import set_dependents, call_dependents
 from dozenos.configverify import verify_mtu_ipv6
 from dozenos.configverify import verify_vlan_config
 from dozenos import ConfigError
 from dozenos.utils.assertion import assert_mac
-from dozenos.utils.dict import dict_search
 from dozenos.utils.process import is_systemd_service_active
 
 from dozenos.ifconfig import Interface
@@ -39,6 +36,7 @@ from dozenos.vpp.config_verify import verify_vpp_remove_xconnect_interface
 from dozenos.vpp.config_verify import verify_vpp_remove_interface
 from dozenos.vpp.config_verify import verify_vpp_interface_not_in_feature
 from dozenos.vpp.utils import cli_ifaces_list
+from dozenos.vpp.utils import vlan_members
 
 
 def _get_bond_mode(mode_name: str) -> int:
@@ -131,16 +129,7 @@ def get_config(config=None) -> dict:
     # detached and re-attached during a rebuild) keep promiscuous mode
     # enabled if they have their own VLAN (vif/vif-s) sub-interfaces
     # configured
-    removed_members = (
-        leaf_node_changed(conf, iface_path + ['member', 'interface']) or []
-    )
-    current_members = dict_search('member.interface', config, default=[])
-    vlan_candidates = set(removed_members + current_members)
-    config['vlan_members'] = [
-        member
-        for member in vlan_candidates
-        if has_vlan_subinterface_configured(conf, member)
-    ]
+    config['vlan_members'] = vlan_members(conf, iface_path)
 
     # Dependency
     config['xconn_members'] = deps_xconnect_dict(conf)
