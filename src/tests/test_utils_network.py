@@ -25,6 +25,14 @@ class TestDozenOSUtilsNetwork(TestCase):
         self.assertTrue(dozenos.utils.network.is_addr_assigned('127.0.0.1'))
         self.assertTrue(dozenos.utils.network.is_addr_assigned('::1'))
         self.assertFalse(dozenos.utils.network.is_addr_assigned('127.251.255.123'))
+        # a prefix is not a single address, also not with nonlocal bind
+        with self.assertRaises(ValueError):
+            dozenos.utils.network.is_addr_assigned('127.0.0.1/8')
+        with patch('dozenos.utils.system.sysctl_read', return_value='1'):
+            with self.assertRaises(ValueError):
+                dozenos.utils.network.is_addr_assigned(
+                    '192.0.2.99/24', allow_nonlocal=True
+                )
 
     def test_is_addr_assigned_zone_index(self):
         # a zone index restricts the lookup to the named interface

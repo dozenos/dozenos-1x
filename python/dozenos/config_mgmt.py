@@ -56,6 +56,7 @@ from dozenos.component_version import append_system_version
 from dozenos.component_version import add_system_version_string
 from dozenos.utils.file import file_compare
 from dozenos.utils.file import write_file
+from dozenos.defaults import vpp_failure_handler_marker
 
 SAVE_CONFIG = '/usr/libexec/dozenos/dozenos-save-config.py'
 config_json = '/run/vyatta/config/config.json'
@@ -513,6 +514,10 @@ Proceed ?"""
         commit_revision is called in post-commit-hooks, if
         ['commit-archive', 'commit-revisions'] is configured.
         """
+
+        is_timer_active = is_systemd_service_active(f'{timer_name}.timer')
+        if Path(vpp_failure_handler_marker).exists() and is_timer_active:
+            return
 
         if os.getenv('IN_COMMIT_CONFIRM', ''):
             self._new_log_entry(tmp_file=tmp_log_entry)

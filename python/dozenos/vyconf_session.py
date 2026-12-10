@@ -195,6 +195,14 @@ class VyconfSession:
         return self.output(out), out.status
 
     @raise_exception
+    @config_mode
+    def comment(self, path: list[str], value: str) -> tuple[str, int]:
+        out = vyconf_client.send_request(
+            'comment', token=self.__token, path=path, comment=value
+        )
+        return self.output(out), out.status
+
+    @raise_exception
     def aux_set(
         self, path: list[str], script_name: str, tag_value: str = None
     ) -> tuple[str, int]:
@@ -245,7 +253,7 @@ class VyconfSession:
     def load_config(
         self, file_name: str, migrate: bool = False, cached: bool = False
     ) -> tuple[str, int]:
-        # pylint: disable=consider-using-with
+        # pylint: disable=consider-using-with,import-outside-toplevel
         # Imported here rather than at module scope: dozenos.remote pulls in
         # paramiko and requests, which every consumer of dozenos.config would
         # otherwise pay for on import.
@@ -281,7 +289,7 @@ class VyconfSession:
     def merge_config(
         self, file_name: str, migrate: bool = False, destructive: bool = False
     ) -> tuple[str, int]:
-        # pylint: disable=consider-using-with
+        # pylint: disable=consider-using-with,import-outside-toplevel
         # Imported here rather than at module scope: dozenos.remote pulls in
         # paramiko and requests, which every consumer of dozenos.config would
         # otherwise pay for on import.

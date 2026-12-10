@@ -257,7 +257,7 @@ class TestDozenOSUtils(TestCase):
             )
 
     def test_is_listen_port_wildcard_ipv4(self):
-        """Service on 0.0.0.0 must match even when a specific address filter is given."""
+        """Service on 0.0.0.0 must match any IPv4 address, but no IPv6 address."""
         from dozenos.utils.network import is_listen_port_bind_service
 
         conn = _make_psutil_net_conn('0.0.0.0', 443, 1234)
@@ -267,6 +267,9 @@ class TestDozenOSUtils(TestCase):
             MockProc.return_value.name.return_value = 'haproxy'
             self.assertTrue(
                 is_listen_port_bind_service(443, 'haproxy', address='194.0.2.1')
+            )
+            self.assertFalse(
+                is_listen_port_bind_service(443, 'haproxy', address='2001:db8::1')
             )
 
     def test_is_listen_port_wildcard_ipv6(self):

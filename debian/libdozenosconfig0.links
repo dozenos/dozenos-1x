@@ -3,3 +3,4 @@
 /usr/libexec/dozenos/vyconf/vyconf_cli /usr/libexec/dozenos/vyconf/bin/vy_discard
 /usr/libexec/dozenos/vyconf/vyconf_cli /usr/libexec/dozenos/vyconf/bin/vy_copy
 /usr/libexec/dozenos/vyconf/vyconf_cli /usr/libexec/dozenos/vyconf/bin/vy_rename
+/usr/libexec/dozenos/vyconf/vyconf_cli /usr/libexec/dozenos/vyconf/bin/vy_comment
