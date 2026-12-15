@@ -31,6 +31,8 @@ from dozenos.vpp.config_verify import verify_vpp_remove_xconnect_interface
 from dozenos.vpp.config_verify import verify_vpp_tunnel_source_address
 from dozenos.vpp.config_verify import verify_vpp_remove_interface
 from dozenos.vpp.utils import cli_ethernet_with_vifs_ifaces
+from dozenos.vpp import status as vpp_status
+from dozenos.vpp.state_check.interfaces import check_interfaces
 
 
 def get_config(config=None) -> dict:
@@ -49,6 +51,9 @@ def get_config(config=None) -> dict:
     base = ['interfaces', 'vpp', 'gre']
 
     ifname, config = get_interface_dict(conf, base)
+    # Added by this commit; at boot every interface is
+    if not conf.exists_effective(base + [ifname]):
+        config['new_interface'] = {}
 
     if not conf.exists(['vpp']) and not conf.exists(base):
         config['remove_vpp'] = True
@@ -177,9 +182,25 @@ def apply(config):
     gre.remove()
 
     if 'deleted' in config:
+        vpp_status.clear_failure(ifname)
         return
 
-    gre.update(config)
+    try:
+        gre.update(config)
+        # The interface must be in VPP with the configured
+        # admin state; a difference fails the commit
+        check_interfaces(gre.vpp, config)
+    except Exception as e:
+        vpp_status.record_boot_failure(ifname, e)
+        # Remove only a new interface. An existing one stays in the running
+        # configuration, though remove() above may have taken it out of VPP
+        if 'new_interface' in config:
+            gre.remove_after_failure()
+        else:
+            # Its dependents, e.g. bridge membership, may have gone with it
+            call_dependents()
+        raise
+    vpp_status.clear_failure(ifname)
 
     call_dependents()
 

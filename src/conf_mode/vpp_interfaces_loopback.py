@@ -28,6 +28,8 @@ from dozenos.ifconfig.vpp import VPPLoopbackInterface
 from dozenos.vpp.config_deps import deps_bridge_dict
 from dozenos.vpp.config_verify import verify_vpp_remove_bridge_interface
 from dozenos.vpp.config_verify import verify_vpp_remove_interface
+from dozenos.vpp import status as vpp_status
+from dozenos.vpp.state_check.interfaces import check_interfaces
 
 # MTU VPP creates a loopback with when none is configured
 VPP_LOOPBACK_DEFAULT_MTU = 9000
@@ -49,6 +51,9 @@ def get_config(config=None) -> dict:
     base = ['interfaces', 'vpp', 'loopback']
 
     ifname, config = get_interface_dict(conf, base)
+    # Added by this commit; at boot every interface is
+    if not conf.exists_effective(base + [ifname]):
+        config['new_interface'] = {}
 
     if not conf.exists(['vpp']) and not conf.exists(base):
         config['remove_vpp'] = True
@@ -142,9 +147,25 @@ def apply(config):
     loopback.remove()
 
     if 'deleted' in config:
+        vpp_status.clear_failure(ifname)
         return
 
-    loopback.update(config)
+    try:
+        loopback.update(config)
+        # The interface and its VLANs must be in VPP with the configured
+        # admin state; a difference fails the commit
+        check_interfaces(loopback.vpp, config)
+    except Exception as e:
+        vpp_status.record_boot_failure(ifname, e)
+        # Remove only a new interface. An existing one stays in the running
+        # configuration, though remove() above may have taken it out of VPP
+        if 'new_interface' in config:
+            loopback.remove_after_failure()
+        else:
+            # Its dependents, e.g. bridge membership, may have gone with it
+            call_dependents()
+        raise
+    vpp_status.clear_failure(ifname)
 
     call_dependents()
 

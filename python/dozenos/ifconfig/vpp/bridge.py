@@ -23,6 +23,7 @@ from dozenos.vpp.utils import iftunnel_transform
 
 class VPPBridgeInterface(VPPInterface):
     def __init__(self, ifname, config=None):
+        self.ifname = ifname
         self.instance = int(ifname.removeprefix('vppbr'))
         self.vpp_ifname = f'br{self.instance}'
         self.vlan_members = (config or {}).get('vlan_members', [])

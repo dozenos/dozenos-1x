@@ -21,7 +21,7 @@
                     <properties>
                       <help>Show QAT information for a given acceleration device</help>
                       <completionHelp>
-                        <script>${dozenos_op_scripts_dir}/show_acceleration.py --dev-list</script>
+                        <script>sudo ${dozenos_op_scripts_dir}/show_acceleration.py --dev-list</script>
                       </completionHelp>
                     </properties>
                     <children>
@@ -29,13 +29,13 @@
                         <properties>
                           <help>Intel QAT flows</help>
                         </properties>
-                        <command>${dozenos_op_scripts_dir}/show_acceleration.py --flow --dev $6</command>
+                        <command>sudo ${dozenos_op_scripts_dir}/show_acceleration.py --flow --dev $6</command>
                       </node>
                       <node name="config">
                         <properties>
                           <help>Intel QAT configuration</help>
                         </properties>
-                        <command>${dozenos_op_scripts_dir}/show_acceleration.py --conf --dev $6</command>
+                        <command>sudo ${dozenos_op_scripts_dir}/show_acceleration.py --conf --dev $6</command>
                       </node>
                     </children>
                   </tagNode>
@@ -43,7 +43,7 @@
                     <properties>
                       <help>Intel QAT status</help>
                     </properties>
-                    <command>${dozenos_op_scripts_dir}/show_acceleration.py --status</command>
+                    <command>sudo ${dozenos_op_scripts_dir}/show_acceleration.py --status</command>
                   </node>
                   <node name="interrupts">
                     <properties>

@@ -1067,7 +1067,8 @@ class Interface(Control):
         if mac:
             eui64 = mac2eui64(mac, prefix)
             prefixlen = prefix.split('/')[1]
-            self.add_addr(f'{eui64}/{prefixlen}')
+            return self.add_addr(f'{eui64}/{prefixlen}')
+        return False
 
     def del_ipv6_eui64_address(self, prefix):
         """
