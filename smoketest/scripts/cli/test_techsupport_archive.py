@@ -219,6 +219,12 @@ class TestTechSupportArchive(DozenOSUnitTestSHIM.TestCase):
             ],
         )
 
+        main_info = cmdl(['sudo', 'tar', '--extract', '--gzip', '--to-stdout',
+                          '--file', str(archive_path),
+                          f'{prefix}/show_tech-support_report/dozenos-main-info'])
+        for command in ['show secure-boot', 'show secure-boot detail']:
+            self.assertRegex(main_info, rf'Command: .*\b{command}\n')
+
         if archive_path.exists():
             call(f'sudo rm -f {archive_path}')
 
