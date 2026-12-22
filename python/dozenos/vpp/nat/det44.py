@@ -46,10 +46,14 @@ class Det44:
             is_add=True,
         )
 
-    def delete_det44_interface_outside(self, interface_out_index):
+    def delete_det44_interface_outside(self, interface_out):
         """Delete DET44 outside interface"""
+        sw_if_index = self.vpp.get_sw_if_index(interface_out)
+        # The interface may already be gone from VPP
+        if sw_if_index is None:
+            return
         self.vpp.api.det44_interface_add_del_feature(
-            sw_if_index=interface_out_index,
+            sw_if_index=sw_if_index,
             is_inside=False,
             is_add=False,
         )
@@ -62,10 +66,14 @@ class Det44:
             is_add=True,
         )
 
-    def delete_det44_interface_inside(self, interface_in_index):
+    def delete_det44_interface_inside(self, interface_in):
         """Delete DET44 inside interface"""
+        sw_if_index = self.vpp.get_sw_if_index(interface_in)
+        # The interface may already be gone from VPP
+        if sw_if_index is None:
+            return
         self.vpp.api.det44_interface_add_del_feature(
-            sw_if_index=interface_in_index,
+            sw_if_index=sw_if_index,
             is_inside=True,
             is_add=False,
         )
