@@ -2102,6 +2102,7 @@ class TestFirewall(DozenOSUnitTestSHIM.TestCase):
             'pppoe*',
             'pptp*',
             'l2tp*',
+            'sslvpn*',
             'sstp*',
             'vpptun*',
         ]
