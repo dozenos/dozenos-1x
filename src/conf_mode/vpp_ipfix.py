@@ -14,8 +14,11 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #
 
+from ipaddress import ip_address
+
 from dozenos import ConfigError
 from dozenos.config import Config
+from dozenos.utils.network import is_ipv6_link_local
 from dozenos.vpp.ipfix import IPFIX
 from dozenos.vpp.utils import cli_ifaces_list
 from dozenos.vpp.utils import vpp_iface_name_transform
@@ -103,10 +106,23 @@ def verify(config):
     if len(config['collector']) > 1:
         raise ConfigError('Only one IPFIX collector can be configured')
 
-    # Verify that source_address is specified
+    # Verify that source_address is specified and matches the collector family
     for c, c_conf in config.get('collector', {}).items():
         if 'source_address' not in c_conf:
             raise ConfigError(f'Source address must be specified for collector {c}')
+        source_address = c_conf['source_address']
+        # The exporter has no interface to scope a link-local address to
+        if is_ipv6_link_local(c):
+            raise ConfigError(f'IPv6 link-local collector {c} is not supported')
+        if is_ipv6_link_local(source_address):
+            raise ConfigError(
+                f'IPv6 link-local source address {source_address} is not supported'
+            )
+        if ip_address(c).version != ip_address(source_address).version:
+            raise ConfigError(
+                f'Source address {source_address} must be of the same address '
+                f'family as collector {c}'
+            )
 
     # Verify active timeout is not greater than inactive timeout
     if 'active_timeout' in config and 'inactive_timeout' in config:
