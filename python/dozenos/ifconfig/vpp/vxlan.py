@@ -113,6 +113,7 @@ class VPPVXLANInterface(Interface, VPPInterface):
 
             # Delete vxlan interface
             self.delete_vxlan()
+            self.check_removed()
 
     def update(self, config):
         # Add vxlan interface

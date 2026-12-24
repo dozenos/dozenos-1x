@@ -19,6 +19,7 @@ from dozenos import ConfigError
 
 from dozenos.config import Config
 from dozenos.configdict import get_interface_dict
+from dozenos.configdep import called_as_dependent
 from dozenos.configdep import set_dependents, call_dependents
 from dozenos.configverify import verify_mtu_ipv6
 from dozenos.utils.process import is_systemd_service_active
@@ -32,22 +33,13 @@ from dozenos.vpp.config_verify import verify_vpp_tunnel_source_address
 from dozenos.vpp.config_verify import verify_vpp_remove_interface
 from dozenos.vpp.utils import cli_ethernet_with_vifs_ifaces
 from dozenos.vpp import status as vpp_status
+from dozenos.vpp.interface_rollback import rollback
+from dozenos.vpp.interface_rollback import running_config
 from dozenos.vpp.state_check.interfaces import check_interfaces
 
 
-def get_config(config=None) -> dict:
-    """Get GRE interface configuration
-
-    Args:
-        config (dozenos.config.Config, optional): The DozenOS configuration dictionary
-    Returns:
-        dict: GRE interface configuration
-    """
-    if config:
-        conf = config
-    else:
-        conf = Config()
-
+def _interface_config(conf) -> dict:
+    """Get the GRE interface dict from the session version of conf"""
     base = ['interfaces', 'vpp', 'gre']
 
     ifname, config = get_interface_dict(conf, base)
@@ -62,16 +54,8 @@ def get_config(config=None) -> dict:
     # list of all Ethernet interfaces with vifs
     config['vpp_ether_vif_ifaces'] = cli_ethernet_with_vifs_ifaces(conf)
 
-    # Dependency
     config['xconn_members'] = deps_xconnect_dict(conf)
-    if ifname in config['xconn_members']:
-        for xconn_iface in config['xconn_members'][ifname]:
-            set_dependents('vpp_interfaces_xconnect', conf, xconn_iface)
-
     config['bridge_members'] = deps_bridge_dict(conf)
-    if ifname in config['bridge_members']:
-        for bridge_iface in config['bridge_members'][ifname]:
-            set_dependents('vpp_interfaces_bridge', conf, bridge_iface)
 
     # Get 'vpp settings' config
     config['vpp_settings'] = conf.get_config_dict(
@@ -99,6 +83,38 @@ def get_config(config=None) -> dict:
         with_recursive_defaults=True,
     )
 
+    return config
+
+
+def get_config(config=None) -> dict:
+    """Get GRE interface configuration
+
+    Args:
+        config (dozenos.config.Config, optional): The DozenOS configuration dictionary
+    Returns:
+        dict: GRE interface configuration
+    """
+    conf = config if config else Config()
+
+    config = _interface_config(conf)
+    if 'remove_vpp' in config:
+        return config
+
+    # The version before this commit, to go back to if the change fails
+    if 'new_interface' not in config and 'deleted' not in config:
+        config['previous'] = _interface_config(running_config(conf))
+
+    # Dependency
+    ifname = config['ifname']
+
+    if ifname in config['xconn_members']:
+        for xconn_iface in config['xconn_members'][ifname]:
+            set_dependents('vpp_interfaces_xconnect', conf, xconn_iface)
+
+    if ifname in config['bridge_members']:
+        for bridge_iface in config['bridge_members'][ifname]:
+            set_dependents('vpp_interfaces_bridge', conf, bridge_iface)
+
     # NAT dependency
     if conf.exists(['vpp', 'nat', 'nat44']):
         set_dependents('vpp_nat_nat44', conf)
@@ -109,6 +125,12 @@ def get_config(config=None) -> dict:
     if conf.exists(['vpp', 'acl']):
         set_dependents('vpp_acl', conf)
 
+    # Static ARP dependency
+    if 'static_arp' in config:
+        set_dependents('static_arp', conf)
+
+    # A copy for the rollback: call_dependents() empties the list
+    config['dependents'] = list(conf.dependency_list)
     return config
 
 
@@ -145,6 +167,14 @@ def verify(config):
 
     verify_mtu_ipv6(config)
 
+    # The bridge accepts only "teb" members
+    ifname = config['ifname']
+    if ifname in config['bridge_members'] and config['tunnel_type'] != 'teb':
+        raise ConfigError(
+            f'GRE interface "{ifname}" in bridge must have tunnel-type "teb". '
+            f'Current tunnel-type is "{config["tunnel_type"]}".'
+        )
+
     # Disable checks as point-to-multipoint mode does not work without 'teib' feature that is not implemented yet
     # # check multipoint mode
     # if config.get('mode') == 'point-to-multipoint':
@@ -179,30 +209,32 @@ def apply(config):
 
     ifname = config.get('ifname')
     gre = VPPGREInterface(ifname, config)
-    gre.remove()
 
     if 'deleted' in config:
+        gre.remove()
         vpp_status.clear_failure(ifname)
         return
 
     try:
+        gre.remove()
         gre.update(config)
         # The interface must be in VPP with the configured
         # admin state; a difference fails the commit
         check_interfaces(gre.vpp, config)
+        call_dependents()
     except Exception as e:
         vpp_status.record_boot_failure(ifname, e)
-        # Remove only a new interface. An existing one stays in the running
-        # configuration, though remove() above may have taken it out of VPP
+        # vpp.py restores the whole previous VPP configuration itself
+        if called_as_dependent():
+            raise
+        # A new interface has no previous version: only remove it
         if 'new_interface' in config:
             gre.remove_after_failure()
-        else:
-            # Its dependents, e.g. bridge membership, may have gone with it
-            call_dependents()
-        raise
+            raise
+        # Restore the previous version, then fail the commit
+        result = rollback(VPPGREInterface, config)
+        raise ConfigError(f'{vpp_status.unwrap_error(e)}. {result}') from e
     vpp_status.clear_failure(ifname)
-
-    call_dependents()
 
     return None
 

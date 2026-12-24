@@ -132,6 +132,7 @@ class VPPGREInterface(Interface, VPPInterface):
 
             # Delete gre interface
             self.delete_gre()
+            self.check_removed()
 
     def update(self, config):
         # Add gre interface
