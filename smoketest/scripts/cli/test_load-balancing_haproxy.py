@@ -839,7 +839,6 @@ class TestLoadBalancingReverseProxy(DozenOSUnitTestSHIM.TestCase):
         t_default_client = '50'
         t_default_connect = '10'
         t_default_server ='50'
-        t_default_tunnel ='300'
         t_check = '4'
         t_client = '300'
         t_connect = '12'
@@ -855,12 +854,15 @@ class TestLoadBalancingReverseProxy(DozenOSUnitTestSHIM.TestCase):
             f'timeout connect {t_default_connect}s',
             f'timeout client {t_default_client}s',
             f'timeout server {t_default_server}s',
-            f'timeout tunnel {t_default_tunnel}s'
         )
         # Check default timeout options
         config = read_file(HAPROXY_CONF)
         for config_entry in config_entries:
             self.assertIn(config_entry, config)
+
+        # "timeout tunnel" overrides the client and server timeouts of idle TCP
+        # connections, it must not be set unless configured
+        self.assertNotIn('timeout tunnel', config)
 
         # Set custom timeout options
         self.cli_set(base_path + ['timeout', 'check', t_check])

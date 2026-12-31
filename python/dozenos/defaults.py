@@ -62,6 +62,7 @@ config_files = {
 }
 
 config_status = '/tmp/dozenos-config-status'
+config_boot_error = '/run/dozenos-config-boot-error'
 api_config_state = '/run/http-api-state'
 api_ready_state = '/run/http-api-ready'
 frr_debug_enable = '/tmp/dozenos.frr.debug'

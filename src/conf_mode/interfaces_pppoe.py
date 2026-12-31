@@ -30,6 +30,7 @@ from dozenos.configverify import verify_mtu_ipv6
 from dozenos.configverify import verify_mirror_redirect
 from dozenos.ifconfig import PPPoEIf
 from dozenos.template import render
+from dozenos.utils.dict import dict_search
 from dozenos.utils.process import call
 from dozenos.utils.process import is_systemd_service_running
 from dozenos import ConfigError
@@ -93,6 +94,16 @@ def verify(pppoe):
 
     if {'connect_on_demand', 'vrf'} <= set(pppoe):
         raise ConfigError('On-demand dialing and VRF cannot be used at the same time')
+
+    # pppd refuses to start in demand mode without fixed IPv6 link-local
+    # interface identifiers on both ends. Same IPv6 condition as in peer.j2,
+    # an empty "ipv6" node left behind by a delete enables IPv6 as well
+    if 'connect_on_demand' in pppoe and (
+            'ipv6' in pppoe or
+            dict_search('dhcpv6_options.pd', pppoe) is not None or
+            ('address' in pppoe and 'dhcpv6' in pppoe['address'])):
+        raise ConfigError('On-demand dialing cannot be used with IPv6, remove '
+                          '"ipv6", "address dhcpv6" and "dhcpv6-options pd"')
 
     # both MTU and MRU have default values, thus we do not need to check
     # if the key exists
